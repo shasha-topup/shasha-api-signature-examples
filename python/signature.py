@@ -11,6 +11,7 @@ base_url = "https://domain.com"
 path = "api/v1/order"
 token = "YOUR_API_TOKEN"
 secret = "YOUR_API_SECRET"
+method = "POST"  # Change to GET for read endpoints.
 
 # For GET METHOD, keep payload empty and body hash of empty string. For POST/PUT/PATCH, use actual payload and hash.
 payload = {
@@ -18,10 +19,10 @@ payload = {
     "additional_id": "1020",
     "product_slug": "mlbb",
     "product_code": "870",
-}
+}  # Set to None for GET.
 
-body = json.dumps(payload, separators=(",", ":"))
-method = "POST"
+has_body = method in {"POST", "PUT", "PATCH", "DELETE"}
+body = json.dumps(payload, separators=(",", ":")) if has_body and payload else ""
 timestamp = str(int(time.time()))
 nonce = secrets.token_hex(16)
 body_hash = hashlib.sha256(body.encode("utf-8")).hexdigest()
@@ -45,10 +46,9 @@ signature = base64.b64encode(
 url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
 request = urllib.request.Request(
     url,
-    data=body.encode("utf-8"),
+    data=body.encode("utf-8") if body else None,
     method=method,
     headers={
-        "Content-Type": "application/json",
         "Accept": "application/json",
         "Authorization": f"Bearer {token}",
         "SHA-Timestamp": timestamp,
@@ -56,6 +56,8 @@ request = urllib.request.Request(
         "SHA-Signature": signature,
     },
 )
+if body:
+    request.add_header("Content-Type", "application/json")
 
 try:
     with urllib.request.urlopen(request, timeout=20) as response:

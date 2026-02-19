@@ -15,12 +15,16 @@ $payload = [
     'additional_id' => '1020',
     'product_slug' => 'mlbb',
     'product_code' => '870',
-];
+]; // Set [] for GET.
 
-$body = json_encode($payload, JSON_UNESCAPED_SLASHES);
-if ($body === false) {
-    fwrite(STDERR, "failed to encode payload\n");
-    exit(1);
+$body = '';
+if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true) && !empty($payload)) {
+    $encoded = json_encode($payload, JSON_UNESCAPED_SLASHES);
+    if ($encoded === false) {
+        fwrite(STDERR, "failed to encode payload\n");
+        exit(1);
+    }
+    $body = $encoded;
 }
 
 
@@ -33,21 +37,26 @@ $signature = base64_encode(hash_hmac('sha256', $canonical, $secret, true));
 
 $url = rtrim($baseUrl, '/') . '/' . ltrim($path, '/');
 $headers = [
-    'Content-Type: application/json',
     'Accept: application/json',
     'Authorization: Bearer ' . $token,
     'SHA-Timestamp: ' . $timestamp,
     'SHA-Nonce: ' . $nonce,
     'SHA-Signature: ' . $signature,
 ];
+if ($body !== '') {
+    $headers[] = 'Content-Type: application/json';
+}
 
 $ch = curl_init($url);
-curl_setopt_array($ch, [
-    CURLOPT_POST => true,
-    CURLOPT_POSTFIELDS => $body,
+$options = [
+    CURLOPT_CUSTOMREQUEST => $method,
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_HTTPHEADER => $headers,
-]);
+];
+if ($body !== '') {
+    $options[CURLOPT_POSTFIELDS] = $body;
+}
+curl_setopt_array($ch, $options);
 
 $response = curl_exec($ch);
 if ($response === false) {

@@ -20,6 +20,7 @@ func main() {
 	path := "api/v1/order"
 	token := "YOUR_API_TOKEN"
 	secret := "YOUR_API_SECRET"
+	method := "POST" // Change to GET for read endpoints.
 
 	// For GET METHOD, keep payload empty and body hash of empty string. For POST/PUT/PATCH, use actual payload and hash.
 	payload := map[string]string{
@@ -27,15 +28,18 @@ func main() {
 		"additional_id": "1020",
 		"product_slug":  "mlbb",
 		"product_code":  "870",
-	}
+	} // Set to nil for GET.
 
-	bodyBytes, err := json.Marshal(payload)
-	if err != nil {
-		panic(err)
+	bodyBytes := []byte{}
+	if hasBodyMethod(method) && payload != nil {
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			panic(err)
+		}
+		bodyBytes = encoded
 	}
 	body := string(bodyBytes)
 
-	method := "POST"
 	timestamp := fmt.Sprintf("%d", time.Now().Unix())
 	nonce, err := randomHex(16)
 	if err != nil {
@@ -58,17 +62,23 @@ func main() {
 	signature := base64.StdEncoding.EncodeToString(mac.Sum(nil))
 
 	url := strings.TrimRight(baseURL, "/") + "/" + strings.TrimLeft(path, "/")
-	req, err := http.NewRequest(method, url, bytes.NewReader(bodyBytes))
+	var bodyReader io.Reader
+	if len(bodyBytes) > 0 {
+		bodyReader = bytes.NewReader(bodyBytes)
+	}
+	req, err := http.NewRequest(method, url, bodyReader)
 	if err != nil {
 		panic(err)
 	}
 
-	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("SHA-Timestamp", timestamp)
 	req.Header.Set("SHA-Nonce", nonce)
 	req.Header.Set("SHA-Signature", signature)
+	if len(bodyBytes) > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
 	client := &http.Client{Timeout: 20 * time.Second}
 	resp, err := client.Do(req)
@@ -88,4 +98,13 @@ func randomHex(byteLen int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
+}
+
+func hasBodyMethod(method string) bool {
+	switch strings.ToUpper(method) {
+	case "POST", "PUT", "PATCH", "DELETE":
+		return true
+	default:
+		return false
+	}
 }
