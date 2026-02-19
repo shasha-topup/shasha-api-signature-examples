@@ -1,0 +1,13 @@
+{
+  "name": "shasha-signature-typescript-sample",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && node dist/signature.js",
+    "callback": "npm run build && node dist/callback_verify.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.2"
+  }
+}
